@@ -40,12 +40,37 @@
     }
     .svg-interactive { cursor: pointer; transition: filter 0.15s ease; }
     .svg-interactive:hover { filter: brightness(1.1); }
+    html, body { overflow-x: clip; max-width: 100%; }
+    button, a { touch-action: manipulation; }
+    .svg-scroll-wrap { position: relative; width: 100%; }
+    .svg-swipe-hint { display: none; }
+    @media (max-width: 767px) {
+      .svg-scroll-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+      }
+      .svg-scroll-wrap > svg {
+        min-width: 520px;
+        width: 100%;
+        height: auto;
+      }
+      .svg-swipe-hint {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        font-size: 10px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 4px;
+      }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
   <!-- वरचा मुख्य हेडर -->
-  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md text-white border-b border-slate-800 shadow-sm">
+  <header class="sticky top-0 z-30 lg:z-40 bg-slate-950/95 backdrop-blur-md text-white border-b border-slate-800 shadow-sm">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sm:gap-4">
       <!-- डावी बाजू: मेन्यू + नाव -->
       <div class="flex items-center gap-2.5 min-w-0">
@@ -53,11 +78,11 @@
           class="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shrink-0 shadow-md">
+        <div class="hidden sm:flex w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 items-center justify-center shrink-0 shadow-md">
           <i data-lucide="compass" class="w-5 h-5 text-white"></i>
         </div>
         <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-bold tracking-tight truncate leading-tight">
+          <h1 class="text-xs sm:text-base font-bold tracking-tight truncate leading-tight">
             MPSC गट-क पूर्व — भूगोल व्हिज्युअल अ‍ॅटलास
           </h1>
           <p class="text-[11px] text-slate-400 truncate hidden sm:block">
@@ -132,8 +157,15 @@
 
     <!-- डावा साइडबार (सर्व १३ प्रकरणे + परिशिष्ट) -->
     <aside id="chapter-sidebar"
-      class="fixed lg:sticky top-16 left-0 z-50 lg:z-20 w-72 sm:w-80 lg:w-72 xl:w-80 h-[calc(100vh-4rem)] bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
-      <div class="p-3.5 border-b border-slate-200 bg-slate-50/80">
+      class="fixed lg:sticky top-0 lg:top-16 left-0 z-50 lg:z-20 w-[85vw] max-w-xs lg:w-72 xl:w-80 h-[100dvh] lg:h-[calc(100vh-4rem)] bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0 shadow-2xl lg:shadow-none">
+      <div class="lg:hidden flex items-center justify-between px-3.5 py-3 bg-slate-950 text-white border-b border-slate-800 shrink-0">
+        <span class="text-xs font-extrabold tracking-wide">सर्व प्रकरणे व परिशिष्ट (१४)</span>
+        <button id="mobile-close-sidebar-btn" type="button" aria-label="प्रकरण यादी बंद करा"
+          class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-3.5 border-b border-slate-200 bg-slate-50/80 shrink-0">
         <div class="flex items-center justify-between mb-1.5">
           <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">अभ्यास प्रगती</span>
           <span id="sidebar-progress-text" class="text-xs font-bold text-indigo-600 tabular-nums">0 / 14 पूर्ण</span>
@@ -156,7 +188,7 @@
     </aside>
 
     <!-- मुख्य मजकूर -->
-    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
+    <main class="flex-1 min-w-0 p-3.5 sm:p-6 lg:p-8 pb-20 lg:pb-8">
 
       <!-- नवीन वापरकर्त्यांसाठी सोपी मार्गदर्शिका (बंद करता येणारी) -->
       <div id="quick-guide-banner" class="mb-5 bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3211,7 +3243,46 @@
       });
 
       initChapterCharts(ch.id);
+      enhanceMobileSvgs();
+      updateMobileBottomBar();
       if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function enhanceMobileSvgs() {
+      const root = document.getElementById('chapter-content');
+      if (!root) return;
+      root.querySelectorAll('svg[viewBox]').forEach(svg => {
+        if (svg.hasAttribute('data-lucide')) return;
+        if (svg.parentElement && svg.parentElement.classList.contains('svg-scroll-wrap')) return;
+        const vb = (svg.getAttribute('viewBox') || '').trim().split(/\s+/);
+        const vbW = vb.length === 4 ? parseFloat(vb[2]) : 0;
+        if (vbW < 420) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'svg-scroll-wrap';
+        const hint = document.createElement('div');
+        hint.className = 'svg-swipe-hint';
+        hint.textContent = '← आकृती पूर्ण पाहण्यासाठी स्वाइप करा →';
+        svg.parentNode.insertBefore(hint, svg);
+        svg.parentNode.insertBefore(wrap, svg);
+        wrap.appendChild(svg);
+      });
+    }
+
+    function updateMobileBottomBar() {
+      const bar = document.getElementById('mobile-bottom-bar');
+      if (!bar) return;
+      if (state.mode !== 'atlas') {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const idx = CHAPTERS.findIndex(c => c.id === state.activeChapter);
+      const ind = document.getElementById('mobile-ch-indicator');
+      const prev = document.getElementById('mobile-prev-btn');
+      const next = document.getElementById('mobile-next-btn');
+      if (ind && idx >= 0) ind.textContent = `${CHAPTERS[idx].num} / १४`;
+      if (prev) prev.disabled = idx <= 0;
+      if (next) next.disabled = idx >= CHAPTERS.length - 1;
     }
 
     function toggleMastered(id) {
@@ -3379,6 +3450,7 @@
       if (state.mode === 'atlas') renderActiveChapter();
       else if (state.mode === 'traps') renderTrapsView();
       else if (state.mode === 'flashcards') renderFlashcard();
+      updateMobileBottomBar();
 
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
@@ -3386,10 +3458,12 @@
     function openMobileSidebar() {
       document.getElementById('chapter-sidebar').classList.remove('-translate-x-full');
       document.getElementById('sidebar-backdrop').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
     }
     function closeMobileSidebar() {
       document.getElementById('chapter-sidebar').classList.add('-translate-x-full');
       document.getElementById('sidebar-backdrop').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -3413,6 +3487,14 @@
 
       document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
       document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
+      const closeSbBtn = document.getElementById('mobile-close-sidebar-btn');
+      if (closeSbBtn) closeSbBtn.addEventListener('click', closeMobileSidebar);
+      const mobMenuBtn = document.getElementById('mobile-bottom-menu-btn');
+      if (mobMenuBtn) mobMenuBtn.addEventListener('click', openMobileSidebar);
+      const mobPrevBtn = document.getElementById('mobile-prev-btn');
+      if (mobPrevBtn) mobPrevBtn.addEventListener('click', () => document.getElementById('prev-chapter-btn').click());
+      const mobNextBtn = document.getElementById('mobile-next-btn');
+      if (mobNextBtn) mobNextBtn.addEventListener('click', () => document.getElementById('next-chapter-btn').click());
 
       document.getElementById('reset-progress-btn').addEventListener('click', () => {
         state.mastered = {};
@@ -3507,7 +3589,8 @@
 
       document.addEventListener('keydown', e => {
         const tag = (e.target && e.target.tagName) || '';
-        if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        if (e.key === 'Escape') { closeMobileSidebar(); }
+        else if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
           e.preventDefault();
           gSearch.focus();
         } else if (e.code === 'Space' && state.mode === 'flashcards' && tag !== 'INPUT' && tag !== 'BUTTON' && tag !== 'SELECT') {
@@ -3520,5 +3603,25 @@
       renderAll();
     });
   </script>
+  <!-- मोबाईल तळाची झटपट नेव्हिगेशन पट्टी (फक्त मोबाईलवर) -->
+  <nav id="mobile-bottom-bar" aria-label="मोबाईल प्रकरण नेव्हिगेशन"
+    class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
+    <button id="mobile-bottom-menu-btn" type="button"
+      class="px-2.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition">
+      <i data-lucide="list" class="w-3.5 h-3.5"></i>
+      <span>प्रकरणे</span>
+    </button>
+    <div class="flex items-center gap-1.5 flex-1 justify-end min-w-0">
+      <button id="mobile-prev-btn" type="button" aria-label="मागील प्रकरण"
+        class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+        ← मागील
+      </button>
+      <span id="mobile-ch-indicator" class="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-1.5 rounded-lg truncate tabular-nums">०१/१४</span>
+      <button id="mobile-next-btn" type="button" aria-label="पुढील प्रकरण"
+        class="px-2.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+        पुढील →
+      </button>
+    </div>
+  </nav>
 </body>
 </html>
